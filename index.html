@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>生コン打設数量計算</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>生コン打設数量計算</h1>
+    <p>寸法を入力して、必要な生コンクリート量を算出します。</p>
+
+    <section class="card">
+      <h2>方向矢印</h2>
+      <p>中央の点をドラッグして、上下左右どちらかの方向へ矢印を表示します。</p>
+      <div id="arrow-area" class="arrow-area">
+        <svg id="arrow-svg" class="arrow-svg" aria-hidden="true"></svg>
+        <div id="origin" class="origin" title="ここをドラッグ"></div>
+      </div>
+      <div class="arrow-controls">
+        <p id="arrow-direction" class="arrow-direction">方向: -</p>
+        <button id="arrow-edit-toggle" type="button">編集中</button>
+      </div>
+      <div class="arrow-dimensions">
+        <label>
+          幅 (mm)
+          <input type="number" id="arrow-width" step="1" min="0" placeholder="0" />
+        </label>
+        <label>
+          高さ (mm)
+          <input type="number" id="arrow-height" step="1" min="0" placeholder="0" />
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>測定履歴</h2>
+      <div class="result-row">
+        <strong>測定合計体積</strong>
+        <span id="measurement-volume-total">0.000 m³</span>
+      </div>
+      <div class="result-row">
+        <strong>打設完了㎥数</strong>
+        <span id="measurement-completed-volume-total">0.000 m³</span>
+      </div>
+      <div class="result-row">
+        <strong>残り生コン量</strong>
+        <span id="measurement-remaining-volume">0.000 m³</span>
+      </div>
+      <div id="measurement-list" class="measurement-list">
+        <p class="empty-state">まだ測定がありません。</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>現場保存</h2>
+      <label>
+        現場名
+        <input type="text" id="project-name" placeholder="例: 現場A" />
+      </label>
+      <div class="project-actions">
+        <button id="save-project" type="button">保存</button>
+        <button id="load-project" type="button">読み込み</button>
+      </div>
+      <div class="result-row">
+        <strong>保存済み現場</strong>
+        <select id="saved-projects" size="4"></select>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

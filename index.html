@@ -20,6 +20,21 @@
       </div>
       <div class="arrow-controls">
         <p id="arrow-direction" class="arrow-direction">方向: -</p>
+        <div class="zoom-controls">
+          <button id="zoom-out" type="button" title="縮小">−</button>
+          <span id="zoom-level">100%</span>
+          <button id="zoom-in" type="button" title="拡大">＋</button>
+          <button id="zoom-reset" type="button" title="リセット">リセット</button>
+        </div>
+        <div class="pan-controls" aria-label="パン操作">
+          <button id="pan-up" type="button" title="上">▲</button>
+          <div class="pan-row">
+            <button id="pan-left" type="button" title="左">◀</button>
+            <button id="pan-center" type="button" title="中央にリセット">●</button>
+            <button id="pan-right" type="button" title="右">▶</button>
+          </div>
+          <button id="pan-down" type="button" title="下">▼</button>
+        </div>
         <button id="arrow-edit-toggle" type="button">編集中</button>
       </div>
       <div class="arrow-dimensions">

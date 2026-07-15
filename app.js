@@ -68,6 +68,18 @@ let displayTransform = {
   minX: 0, minY: 0, pad: 40, scale: 1, extraLeft: 0, extraTop: 0, neededWidth: 0, neededHeight: 0
 };
 
+// user-controlled zoom
+let userScale = 1;
+const MIN_USER_SCALE = 0.2;
+const MAX_USER_SCALE = 5;
+const USER_SCALE_STEP = 1.2; // multiplier
+
+// panning state (pixels)
+let panOffset = { x: 0, y: 0 };
+let isPanning = false;
+let panStart = { x: 0, y: 0 };
+let spaceDown = false;
+
 function computeDisplayTransform() {
   const rect = arrowArea.getBoundingClientRect();
   if (!measurements || measurements.length === 0) {
@@ -95,7 +107,8 @@ function computeDisplayTransform() {
   let neededHeight = Math.max(1, maxY - minY + pad * 2);
 
   // compute scale (only shrink if needed)
-  const scale = Math.min(1, rect.width / neededWidth, rect.height / neededHeight);
+  const baseScale = Math.min(1, rect.width / neededWidth, rect.height / neededHeight);
+  const scale = Math.max(0.01, Math.min(MAX_USER_SCALE, baseScale * userScale));
 
   // center the fitted content inside the view
   const displayWidth = neededWidth * scale;
@@ -111,13 +124,17 @@ function originalToDisplay(origX, origY) {
   const t = displayTransform;
   const dx = (origX - t.minX + t.pad) * t.scale + t.extraLeft;
   const dy = (origY - t.minY + t.pad) * t.scale + t.extraTop;
-  return { x: dx, y: dy };
+  // apply user pan offset (in display pixels)
+  return { x: dx + panOffset.x, y: dy + panOffset.y };
 }
 
 function displayToOriginal(dX, dY) {
   const t = displayTransform;
-  const ox = ((dX - t.extraLeft) / t.scale) + t.minX - t.pad;
-  const oy = ((dY - t.extraTop) / t.scale) + t.minY - t.pad;
+  // remove pan offset before converting
+  const dx = dX - panOffset.x;
+  const dy = dY - panOffset.y;
+  const ox = ((dx - t.extraLeft) / t.scale) + t.minX - t.pad;
+  const oy = ((dy - t.extraTop) / t.scale) + t.minY - t.pad;
   return { x: ox, y: oy };
 }
 
@@ -986,3 +1003,120 @@ renderMeasurementList();
 updateMeasurementVolumeTotal();
 updateMeasurementCompletedTotal();
 updateSavedProjectList();
+
+// Zoom controls wiring
+const zoomInBtn = document.getElementById('zoom-in');
+const zoomOutBtn = document.getElementById('zoom-out');
+const zoomResetBtn = document.getElementById('zoom-reset');
+const zoomLevelEl = document.getElementById('zoom-level');
+
+function updateZoomUI() {
+  if (zoomLevelEl) zoomLevelEl.textContent = `${Math.round(userScale * 100)}%`;
+}
+
+function setUserScale(newScale) {
+  userScale = Math.max(MIN_USER_SCALE, Math.min(MAX_USER_SCALE, newScale));
+  renderAllMeasurements();
+  updateZoomUI();
+}
+
+function zoomIn() { setUserScale(userScale * USER_SCALE_STEP); }
+function zoomOut() { setUserScale(userScale / USER_SCALE_STEP); }
+function resetZoom() { setUserScale(1); }
+
+if (zoomInBtn) zoomInBtn.addEventListener('click', (e) => { e.preventDefault(); zoomIn(); });
+if (zoomOutBtn) zoomOutBtn.addEventListener('click', (e) => { e.preventDefault(); zoomOut(); });
+if (zoomResetBtn) zoomResetBtn.addEventListener('click', (e) => { e.preventDefault(); resetZoom(); });
+
+// wheel + Ctrl to zoom
+if (arrowArea) {
+  arrowArea.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return; // require Ctrl to avoid interfering with scroll
+    e.preventDefault();
+    if (e.deltaY < 0) {
+      zoomIn();
+    } else {
+      zoomOut();
+    }
+  }, { passive: false });
+}
+
+updateZoomUI();
+
+// Pan buttons wiring
+const panUpBtn = document.getElementById('pan-up');
+const panDownBtn = document.getElementById('pan-down');
+const panLeftBtn = document.getElementById('pan-left');
+const panRightBtn = document.getElementById('pan-right');
+const panCenterBtn = document.getElementById('pan-center');
+
+const PAN_STEP_PX = 80; // pixels per click
+
+function panBy(dx, dy) {
+  panOffset.x += dx;
+  panOffset.y += dy;
+  renderAllMeasurements();
+}
+
+// inverted directions: pressing right should move view left, up should move view down, etc.
+if (panUpBtn) panUpBtn.addEventListener('click', (e) => { e.preventDefault(); panBy(0, PAN_STEP_PX); });
+if (panDownBtn) panDownBtn.addEventListener('click', (e) => { e.preventDefault(); panBy(0, -PAN_STEP_PX); });
+if (panLeftBtn) panLeftBtn.addEventListener('click', (e) => { e.preventDefault(); panBy(PAN_STEP_PX, 0); });
+if (panRightBtn) panRightBtn.addEventListener('click', (e) => { e.preventDefault(); panBy(-PAN_STEP_PX, 0); });
+if (panCenterBtn) panCenterBtn.addEventListener('click', (e) => { e.preventDefault(); panOffset = { x: 0, y: 0 }; renderAllMeasurements(); });
+
+// Panning handlers: middle-button drag OR Space + left-button drag
+if (arrowArea) {
+  arrowArea.addEventListener('pointerdown', (e) => {
+    // do not start panning if interacting with origin or handles
+    if (e.target && (e.target === origin || e.target.closest && e.target.closest('.measure-end-handle'))) return;
+    const isMiddle = e.button === 1;
+    const isSpaceLeft = spaceDown && e.button === 0;
+    if (isMiddle || isSpaceLeft) {
+      isPanning = true;
+      panStart = { x: e.clientX, y: e.clientY };
+      try { arrowArea.setPointerCapture(e.pointerId); } catch (err) {}
+      arrowArea.style.cursor = 'grabbing';
+      e.preventDefault();
+    }
+  });
+
+  arrowArea.addEventListener('pointermove', (e) => {
+    if (!isPanning) return;
+    const dx = e.clientX - panStart.x;
+    const dy = e.clientY - panStart.y;
+    panOffset.x += dx;
+    panOffset.y += dy;
+    panStart.x = e.clientX;
+    panStart.y = e.clientY;
+    renderAllMeasurements();
+  });
+
+  arrowArea.addEventListener('pointerup', (e) => {
+    if (!isPanning) return;
+    isPanning = false;
+    try { arrowArea.releasePointerCapture(e.pointerId); } catch (err) {}
+    arrowArea.style.cursor = '';
+  });
+
+  arrowArea.addEventListener('pointercancel', (e) => {
+    if (!isPanning) return;
+    isPanning = false;
+    arrowArea.style.cursor = '';
+  });
+
+  // keyboard handlers for Space key to enable pan mode
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !spaceDown) {
+      spaceDown = true;
+      arrowArea.style.cursor = 'grab';
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') {
+      spaceDown = false;
+      if (!isPanning) arrowArea.style.cursor = '';
+    }
+  });
+}
